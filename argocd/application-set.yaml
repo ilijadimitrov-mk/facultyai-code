@@ -1,0 +1,67 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: frontier-infrastructure-apps
+  namespace: argocd
+spec:
+  generators:
+  - clusters: {}
+  template:
+    metadata:
+      name: '{{name}}-frontier-infrastructure'
+    spec:
+      project: default
+      sources:
+      # External Secrets Operator from Nexus
+      - repoURL: 'https://your-nexus-url/repository/helm-group/'
+        chart: external-secrets
+        targetRevision: '*'
+        helm:
+          releaseName: external-secrets
+          parameters:
+            - name: installCRDs
+              value: 'true'
+      
+      # Cluster Autoscaler from Nexus  
+      - repoURL: 'https://your-nexus-url/repository/helm-group/'
+        chart: cluster-autoscaler
+        targetRevision: '9.29.3'
+        helm:
+          releaseName: cluster-autoscaler
+          parameters:
+            - name: autoDiscovery.clusterName
+              value: '{{metadata.labels.cluster_name}}'
+            - name: awsRegion
+              value: '{{metadata.labels.aws_region}}'
+      
+      # EBS CSI Driver from Nexus
+      - repoURL: 'https://your-nexus-url/repository/helm-group/'
+        chart: aws-ebs-csi-driver
+        targetRevision: '2.28.1'
+        helm:
+          releaseName: aws-ebs-csi-driver
+          parameters:
+            - name: controller.region
+              value: '{{metadata.labels.aws_region}}'
+      
+      # Custom External Secrets Config from GitHub
+      - repoURL: 'https://github.com/facultyai/sample-modularised-frontier.git'
+        path: terraform/modules/eks/charts/external-secrets-config
+        targetRevision: main
+        helm:
+          releaseName: external-secrets-config
+          parameters:
+            - name: environment
+              value: '{{metadata.labels.environment}}'
+            - name: region
+              value: '{{metadata.labels.aws_region}}'
+      
+      destination:
+        server: '{{server}}'
+        namespace: kube-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-load-balancer-controller
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: 'https://your-nexus-url/repository/helm-group/'
+    chart: aws-load-balancer-controller
+    targetRevision: '*'
+    helm:
+      parameters:
+        - name: region
+          value: us-east-1
+        - name: vpcId
+          value: '{{ .Values.vpcId }}'
+        - name: clusterName
+          value: '{{ .Values.clusterName }}'
+        - name: serviceAccount.create
+          value: 'false'
+        - name: serviceAccount.name
+          value: aws-load-balancer-controller
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
